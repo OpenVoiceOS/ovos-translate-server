@@ -46,3 +46,13 @@ def test_without_linguatag_the_code_is_the_name(client, monkeypatch):
         [("de", "de"), ("pt", "pt")],
         [("de", "de", "de"), ("pt", "pt", "pt")],
         [("de", "de"), ("pt", "pt")])
+
+
+def test_an_odd_code_keeps_the_list(client, monkeypatch):
+    """A plugin can use codes of its own. One with no name is its own name."""
+    monkeypatch.setattr(Engine, "langs", ["por_Latn", "auto", "x-foo", "en--US", "português"])
+    names = ["Portuguese", "auto", "x-foo", "en--US", "português"]
+    amazon, azure, libre = _names(client)
+    assert amazon == libre == list(zip(Engine.langs, names))
+    assert azure == [(code, name, "português" if code == "por_Latn" else name)
+                     for code, name in zip(Engine.langs, names)]
