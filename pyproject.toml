@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-lang-names = ["langcodes"]
+lang-names = ["linguatag>=7.7.0a1"]
 mcp = ["fastmcp>=4.1.1"]
 # deeplx-tr is the maintained community client for DeepLX (no official SDK exists);
 # it pulls `environs`, which breaks on marshmallow>=4, hence the pin so the DeepLX
@@ -35,7 +35,7 @@ mcp = ["fastmcp>=4.1.1"]
 # httpx<1 pins below the 1.0 dev prereleases, which drop the `timeout` kwarg
 # from httpx.get()/post() and break the e2e test server-readiness polling.
 # httpx2 is separate and is what starlette's TestClient wants.
-test = ["pytest", "httpx<1", "httpx2", "python-multipart", "uvicorn", "deepl", "google-cloud-translate", "azure-ai-translation-text<2", "boto3", "libretranslatepy", "deeplx-tr", "marshmallow<4", "mcp>=2.3.0", "utcp>=1.2.0", "utcp-http>=1.1.14"]
+test = ["pytest", "linguatag>=7.7.0a1", "httpx<1", "httpx2", "python-multipart", "uvicorn", "deepl", "google-cloud-translate", "azure-ai-translation-text<2", "boto3", "libretranslatepy", "deeplx-tr", "marshmallow<4", "mcp>=2.3.0", "utcp>=1.2.0", "utcp-http>=1.1.14"]
 
 [project.urls]
 Homepage = "https://github.com/OpenVoiceOS/ovos-translate-server"

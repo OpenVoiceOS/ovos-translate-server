@@ -5,6 +5,8 @@ from typing import Any, Dict, List, Optional, Type, TypeVar
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, ValidationError
 
+from ovos_translate_server.language_names import language_name
+
 _M = TypeVar("_M", bound=BaseModel)
 
 
@@ -116,12 +118,7 @@ def make_libretranslate_router(engine) -> APIRouter:
         """
         result = []
         for code in engine.langs:
-            try:
-                import langcodes
-                name = langcodes.Language.get(code).display_name()
-            except Exception:
-                name = code
-            result.append(LibreLanguage(code=code, name=name))
+            result.append(LibreLanguage(code=code, name=language_name(code)))
         return result
 
     return router

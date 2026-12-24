@@ -25,7 +25,7 @@ def deepl_client(base_url: str):
     ``urljoin(server_url, "v2/translate")`` keeps the ``/deepl`` prefix."""
     import deepl
 
-    return deepl.Translator("ignored-key", server_url=f"{base_url}/deepl/")
+    return deepl.DeepLClient("ignored-key", server_url=f"{base_url}/deepl/")
 
 
 def google_client(base_url: str):

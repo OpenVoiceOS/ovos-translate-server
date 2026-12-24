@@ -6,6 +6,8 @@ from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from ovos_translate_server.language_names import language_name
+
 
 class AmazonTranslateRequest(BaseModel):
     """Request body for Amazon Translate TranslateText action."""
@@ -58,12 +60,7 @@ def make_amazon_translate_router(engine) -> APIRouter:
     def _list_languages() -> AmazonListLanguagesResponse:
         languages = []
         for code in engine.langs:
-            try:
-                import langcodes
-                name = langcodes.Language.get(code).display_name()
-            except Exception:
-                name = code
-            languages.append(AmazonLanguage(LanguageCode=code, LanguageName=name))
+            languages.append(AmazonLanguage(LanguageCode=code, LanguageName=language_name(code)))
         return AmazonListLanguagesResponse(Languages=languages)
 
     @router.post("", response_model=None)
