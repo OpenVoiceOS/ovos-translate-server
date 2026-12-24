@@ -5,6 +5,8 @@ from typing import List, Optional, Union
 from fastapi import APIRouter, Header, Query
 from pydantic import BaseModel, Field
 
+from ovos_translate_server.languages import detect_probs, translate as translate_text
+
 
 class GoogleTranslateRequest(BaseModel):
     """Request body for POST /language/translate/v2."""
@@ -74,10 +76,7 @@ def make_google_translate_router(engine) -> APIRouter:
     def _detect_one(text: str) -> GoogleDetection:
         """Detect language of a single text string."""
         try:
-            if engine.detect is not None:
-                probs = engine.detect.detect_probs(text)
-            else:
-                probs = engine.tx.detect_probs(text)
+            probs = detect_probs(engine, text)
             if probs:
                 best_lang = max(probs, key=lambda k: probs[k])
                 return GoogleDetection(language=best_lang, confidence=float(probs[best_lang]))
@@ -104,7 +103,7 @@ def make_google_translate_router(engine) -> APIRouter:
         texts = request.q if isinstance(request.q, list) else [request.q]
         translations = []
         for text in texts:
-            translated = engine.tx.translate(text, target=request.target, source=request.source)
+            translated = translate_text(engine, text, target=request.target, source=request.source)
             detected_src = None
             if not request.source:
                 try:

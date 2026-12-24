@@ -5,6 +5,8 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Header, Query
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
+from ovos_translate_server.languages import detect_probs, translate as translate_text
+
 
 class AzureTextItem(BaseModel):
     """Single text item in an Azure Translator request.
@@ -63,10 +65,7 @@ def make_azure_translator_router(engine) -> APIRouter:
     def _detect_lang(text: str) -> tuple[str, float]:
         """Detect language returning (lang_code, score)."""
         try:
-            if engine.detect is not None:
-                probs = engine.detect.detect_probs(text)
-            else:
-                probs = engine.tx.detect_probs(text)
+            probs = detect_probs(engine, text)
             if probs:
                 best = max(probs, key=lambda k: probs[k])
                 return best, float(probs[best])
@@ -106,7 +105,7 @@ def make_azure_translator_router(engine) -> APIRouter:
 
             translations = []
             for tgt in targets:
-                translated = engine.tx.translate(item.Text, target=tgt, source=source)
+                translated = translate_text(engine, item.Text, target=tgt, source=source)
                 translations.append(AzureTranslation(text=translated or "", to=tgt.upper()))
 
             detected = None
@@ -136,10 +135,7 @@ def make_azure_translator_router(engine) -> APIRouter:
         for item in items:
             lang, score = "und", 0.0
             try:
-                if engine.detect is not None:
-                    probs = engine.detect.detect_probs(item.Text)
-                else:
-                    probs = engine.tx.detect_probs(item.Text)
+                probs = detect_probs(engine, item.Text)
                 if probs:
                     lang = max(probs, key=lambda k: probs[k])
                     score = float(probs[lang])

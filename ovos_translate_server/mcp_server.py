@@ -36,6 +36,7 @@ from __future__ import annotations
 import warnings
 from typing import TYPE_CHECKING, Optional
 
+from ovos_translate_server.languages import detect
 from ovos_translate_server.version import VERSION_MAJOR, VERSION_MINOR, __version__
 
 if TYPE_CHECKING:
@@ -120,9 +121,7 @@ def build_mcp(engine: "TranslateEngineWrapper") -> "FastMCP":
         Returns:
             BCP-47 language tag, e.g. ``"en"``, ``"fr"``.
         """
-        if engine.detect is not None:
-            return engine.detect.detect(text)
-        return engine.tx.detect(text)
+        return detect(engine, text)
 
     return mcp
 

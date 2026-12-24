@@ -21,6 +21,9 @@ from ovos_plugin_manager.language import load_lang_detect_plugin, load_tx_plugin
 from ovos_plugin_manager.templates.language import LanguageDetector, LanguageTranslator
 from ovos_utils.log import LOG
 
+from ovos_translate_server.languages import (
+    detect as detect_language, detect_probs, translate as translate_text)
+
 class _MultilinePathConvertor(Convertor):
     """Path convertor that also matches newlines, including a trailing one.
 
@@ -112,16 +115,7 @@ class TranslateEngineWrapper:
         source first, then hand both languages to the translator. Falls back to
         letting the engine try on its own when no detector is available.
         """
-        if self.detect is not None:
-            try:
-                src_lang = self.detect.detect(utterance)
-            except Exception as err:  # detection is best-effort
-                LOG.warning(f"source language detection failed: {err}")
-            else:
-                if src_lang:
-                    return self.tx.translate(utterance, target=tgt_lang,
-                                             source=src_lang)
-        return self.tx.translate(utterance, target=tgt_lang)
+        return translate_text(self, utterance, tgt_lang)
 
     @property
     def langs(self) -> List[str]:
@@ -178,6 +172,14 @@ def create_app(engine: TranslateEngineWrapper, enable_mcp: bool = False) -> Fast
         LOG.error(f"translation engine unavailable: {err}")
         return _error(503, err)
 
+    @app.exception_handler(NotImplementedError)
+    def _not_implemented(request: Request, err: NotImplementedError) -> JSONResponse:
+        return _error(501, err)
+
+    @app.exception_handler(Exception)
+    def _unknown_fault(request: Request, err: Exception) -> JSONResponse:
+        return _error(500, err)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -201,9 +203,7 @@ def create_app(engine: TranslateEngineWrapper, enable_mcp: bool = False) -> Fast
         Uses the dedicated detection plugin when one is configured, otherwise
         falls back to the translator's own ``detect()`` method.
         """
-        if engine.detect is not None:
-            return engine.detect.detect(utterance)
-        return engine.tx.detect(utterance)
+        return detect_language(engine, utterance)
 
     @app.get("/classify/{utterance:multiline_path}")
     def classify(utterance: str) -> dict:
@@ -212,9 +212,7 @@ def create_app(engine: TranslateEngineWrapper, enable_mcp: bool = False) -> Fast
         Uses the dedicated detection plugin when one is configured, otherwise
         falls back to the translator's own ``detect_probs()`` method.
         """
-        if engine.detect is not None:
-            return engine.detect.detect_probs(utterance)
-        return engine.tx.detect_probs(utterance)
+        return detect_probs(engine, utterance)
 
     @app.get("/translate/{tgt_lang}/{utterance}", response_class=PlainTextResponse)
     def translate_auto(tgt_lang: str, utterance: str) -> str:
