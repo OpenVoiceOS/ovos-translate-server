@@ -5,6 +5,8 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Header, Query
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
+from ovos_translate_server.language_names import language_name, native_name
+
 
 class AzureTextItem(BaseModel):
     """Single text item in an Azure Translator request.
@@ -164,15 +166,8 @@ def make_azure_translator_router(engine) -> APIRouter:
         """
         translation: Dict[str, AzureLanguageInfo] = {}
         for code in engine.langs:
-            try:
-                import langcodes
-                lc = langcodes.Language.get(code)
-                name = lc.display_name()
-                native = lc.display_name(code)
-            except Exception:
-                name = code
-                native = code
-            translation[code] = AzureLanguageInfo(name=name, nativeName=native)
+            translation[code] = AzureLanguageInfo(
+                name=language_name(code), nativeName=native_name(code))
         return AzureLanguagesResponse(translation=translation)
 
     return router

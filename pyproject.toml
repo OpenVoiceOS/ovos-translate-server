@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-lang-names = ["langcodes"]
+lang-names = ["linguatag>=7.7.0a1"]
 mcp = ["fastmcp>=4.1.1"]
 # deeplx-tr is the maintained community client for DeepLX (no official SDK exists);
 # it pulls `environs`, which breaks on marshmallow>=4, hence the pin so the DeepLX

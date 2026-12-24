@@ -78,11 +78,11 @@ Any plugin that registers under the `opm.lang.translate` entry-point group and i
 Any plugin that registers under the `opm.lang.detect` entry-point group and implements `LanguageDetector` from `ovos_plugin_manager.templates.language`. Example: `ovos-lang-detector-classics-plugin`.
 
 ## How do I get human-readable language names in `/languages` responses?
-Install the optional `langcodes` package:
+Install the `lang-names` extra:
 ```bash
-pip install langcodes
+pip install --pre "ovos-translate-server[lang-names]"
 ```
-When `langcodes` is available, the LibreTranslate, Azure, and Amazon `/languages` endpoints return human-readable names (e.g. `"English"`, `"German"`). If `langcodes` is not installed, the language code is used as the name instead.
+It installs `linguatag`. When `linguatag` is available, the LibreTranslate, Azure, and Amazon `/languages` endpoints return human-readable names (e.g. `"English"`, `"German"`). If `linguatag` is not installed, the language code is used as the name instead.
 
 ## How do I list supported languages?
 - Native API: `GET /status` returns `{"plugin": "…", "langs": ["en", "de", …]}`
