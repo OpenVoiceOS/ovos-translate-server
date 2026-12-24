@@ -5,7 +5,7 @@ from typing import Annotated, List, Optional
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, Field
 
-from ovos_translate_server.languages import detect, translate as translate_text
+from ovos_translate_server.languages import detect, translate as tx_translate
 
 
 class DeepLTranslateRequest(BaseModel):
@@ -63,7 +63,7 @@ def make_deepl_router(engine) -> APIRouter:
 
         translations = []
         for item in request.text:
-            translated = translate_text(engine, item, target=target, source=source)
+            translated = tx_translate(engine, item, target=target, source=source)
             if source:
                 detected_source = source.upper()
             else:

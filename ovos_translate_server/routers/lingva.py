@@ -7,7 +7,7 @@ returning ``{translation}``.  Source ``auto`` means auto-detect.
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from ovos_translate_server.languages import translate as translate_text
+from ovos_translate_server.languages import translate as tx_translate
 
 
 class LingvaTranslateResponse(BaseModel):
@@ -43,7 +43,7 @@ def make_lingva_router(engine) -> APIRouter:
             LingvaTranslateResponse with translated text.
         """
         src = None if source.lower() == "auto" else source.lower()
-        translated = translate_text(engine, query, target=target.lower(), source=src)
+        translated = tx_translate(engine, query, target=target.lower(), source=src)
         return LingvaTranslateResponse(translation=translated or "")
 
     return router

@@ -5,7 +5,7 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Header, Query
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from ovos_translate_server.languages import detect_probs, translate as translate_text
+from ovos_translate_server.languages import detect_probs, translate as tx_translate
 
 
 class AzureTextItem(BaseModel):
@@ -105,7 +105,7 @@ def make_azure_translator_router(engine) -> APIRouter:
 
             translations = []
             for tgt in targets:
-                translated = translate_text(engine, item.Text, target=tgt, source=source)
+                translated = tx_translate(engine, item.Text, target=tgt, source=source)
                 translations.append(AzureTranslation(text=translated or "", to=tgt.upper()))
 
             detected = None

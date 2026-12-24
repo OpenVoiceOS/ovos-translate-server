@@ -5,7 +5,7 @@ from typing import List, Optional, Union
 from fastapi import APIRouter, Header, Query
 from pydantic import BaseModel, Field
 
-from ovos_translate_server.languages import detect_probs, translate as translate_text
+from ovos_translate_server.languages import detect_probs, translate as tx_translate
 
 
 class GoogleTranslateRequest(BaseModel):
@@ -103,7 +103,7 @@ def make_google_translate_router(engine) -> APIRouter:
         texts = request.q if isinstance(request.q, list) else [request.q]
         translations = []
         for text in texts:
-            translated = translate_text(engine, text, target=request.target, source=request.source)
+            translated = tx_translate(engine, text, target=request.target, source=request.source)
             detected_src = None
             if not request.source:
                 try:

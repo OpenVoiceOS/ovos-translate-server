@@ -22,7 +22,7 @@ from ovos_plugin_manager.templates.language import LanguageDetector, LanguageTra
 from ovos_utils.log import LOG
 
 from ovos_translate_server.languages import (
-    detect as detect_language, detect_probs, translate as translate_text)
+    detect as detect_language, detect_probs, translate as tx_translate)
 
 class _MultilinePathConvertor(Convertor):
     """Path convertor that also matches newlines, including a trailing one.
@@ -115,7 +115,7 @@ class TranslateEngineWrapper:
         source first, then hand both languages to the translator. Falls back to
         letting the engine try on its own when no detector is available.
         """
-        return translate_text(self, utterance, tgt_lang)
+        return tx_translate(self, utterance, tgt_lang)
 
     @property
     def langs(self) -> List[str]:

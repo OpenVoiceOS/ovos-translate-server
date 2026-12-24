@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional, Type, TypeVar
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, ValidationError
 
-from ovos_translate_server.languages import detect_probs, translate as translate_text
+from ovos_translate_server.languages import detect_probs, translate as tx_translate
 
 _M = TypeVar("_M", bound=BaseModel)
 
@@ -90,7 +90,7 @@ def make_libretranslate_router(engine) -> APIRouter:
         """Translate text (LibreTranslate-compatible; JSON or form-encoded)."""
         request = await _parse(http_request, LibreTranslateRequest)
         source = None if request.source == "auto" else request.source
-        translated = translate_text(engine, request.q, target=request.target, source=source)
+        translated = tx_translate(engine, request.q, target=request.target, source=source)
         return LibreTranslateResponse(translatedText=translated or "")
 
     @router.post("/detect", response_model=List[LibreDetectEntry])
