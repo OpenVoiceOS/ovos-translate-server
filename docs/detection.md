@@ -1,72 +1,68 @@
-# Language Detection
+# Language detection
 
-`ovos-translate-server` exposes language detection through both the native API and the vendor-compatible routers. This document explains how detection works internally.
+<!-- agent-hint
+covers: which routes use the detection plugin and what happens without one
+source: ovos_translate_server/__init__.py, ovos_translate_server/routers/, ovos_translate_server/mcp_server.py
+generated: no
+verify: python3 docs/check_examples.py
+see: http-api.md, language-codes.md
+-->
 
----
+A detection plugin finds the language of a text.
+You load one with `--detect-engine`.
 
-## Plugin Priority
+## Without a detection plugin
 
-Detection is provided by one of two sources, checked in order:
+The server then calls `detect()` and `detect_probs()` on the translation plugin.
+The base class of a translation plugin does not define these two methods.
+`ovos-translate-plugin-nllb` and `ovos-google-translate-plugin` do not define them.
+With such a plugin, load a detection plugin.
+Without one, `/detect`, `/classify`, the LibreTranslate `/detect` route and the MCP tool `detect_language` fail.
+The DeepL route answers `UND` for the language, and the Google, Azure and Amazon routes answer `und`.
 
-1. **Dedicated detection plugin** — loaded when `--detect-engine` is passed on the CLI (or `detect_engine` is passed to `start_translate_server()`). Uses `engine.detect.detect()` / `engine.detect.detect_probs()`.
-2. **Translator fallback** — when no detection plugin is loaded, `engine.tx.detect()` / `engine.tx.detect_probs()` are called on the translator instance.
-
-Source: the `detect` / `classify` handlers in `create_app()` — `ovos_translate_server/__init__.py`.
-
-```python
-if engine.detect is not None:
-    return engine.detect.detect(utterance)
-return engine.tx.detect(utterance)
+```bash
+uv pip install --prerelease=allow ovos-lang-detector-classics-plugin langdetect
+ovos-translate-server --tx-engine ovos-translate-plugin-nllb \
+    --detect-engine ovos-lang-detector-plugin-langdetect
 ```
 
----
+## Translation with no source language
 
-## Native Detection Endpoints
+Some translation plugins need the source language. NLLB is one.
 
-### `GET /detect/{utterance}`
+With a detection plugin, the server detects the source first on the native routes and in the MCP tool `translate`.
+This applies when the request gives no source language, or `auto`.
+The server then gives both languages to the translation plugin.
+If detection fails or gives nothing, the plugin gets no source language.
 
-Returns a single language code as plain text (e.g. `en`, `fr`).
+The vendor-compatible routes do **not** use this step.
+When a client gives no source language there, the translation plugin gets none.
+With NLLB, give the source language on those routes.
 
-### `GET /classify/{utterance}`
+## What each route calls
 
-Returns a dict of `{lang_code: confidence_float}` covering all candidate languages. Uses `detect_probs()`.
+| Route | Method | Field in the reply |
+|-------|--------|--------------------|
+| Native `/detect` | `detect` | the whole reply |
+| Native `/classify` | `detect_probs` | the whole reply |
+| MCP `detect_language` | `detect` | the whole reply |
+| LibreTranslate `/detect` | `detect_probs` | list of `language` and `confidence`, highest first |
+| DeepL `/v2/translate` | `detect` | `detected_source_language` |
+| Google translate and detect | `detect_probs` | `detectedSourceLanguage`, or `language` and `confidence` |
+| Azure translate and detect | `detect_probs` | `detectedLanguage`, or `language` and `score` |
+| Amazon translate | `detect` | `SourceLanguageCode` |
+| DeepLX | none | no language in the reply |
+| Lingva | none | no language in the reply |
 
----
+The DeepL, Google, Azure and Amazon translate routes detect only when the request gives no source language.
 
-## Detection in Compat Routers
-
-Each vendor router calls detection slightly differently to match the vendor's response shape:
-
-| Router | Detection method used | Response field |
-|--------|-----------------------|----------------|
-| LibreTranslate `/detect` | `detect_probs()` | Sorted list of `{language, confidence}` |
-| DeepL `/v2/translate` | `detect()` (per text item) | `detected_source_language` (uppercase) |
-| Google `/v2/detect` | `detect_probs()` (best result) | `detections[i][0].language` + `confidence` |
-| Google `/v2/translate` | `detect_probs()` (when `source` omitted) | `detectedSourceLanguage` on each translation |
-| Azure `/translate` | `detect_probs()` (when `from` omitted) | `detectedLanguage.language` + `score` |
-| Azure `/detect` | `detect_probs()` | `language` + `score` per item |
-| Amazon `/translate/text` | `detect()` (when `SourceLanguageCode: "auto"`) | `SourceLanguageCode` in response |
-| DeepLX `/translate` | delegated to the translator (when `source_lang: "auto"`) | not surfaced — response is `{code, data}` only |
-| Lingva `/api/v1/...` | delegated to the translator (when `source: "auto"`) | not surfaced — response is `{translation}` only |
-
----
-
-## Detection Plugin Interface
-
-Any plugin that implements `LanguageDetector` from `ovos_plugin_manager.templates.language` can be used:
+A detection plugin must implement `LanguageDetector` from `ovos_plugin_manager.templates.language`:
 
 ```python
 class LanguageDetector:
     def detect(self, text: str) -> str: ...
-    def detect_probs(self, text: str) -> dict: ...  # {lang_code: float}
+    def detect_probs(self, text: str) -> dict: ...  # {language code: score}
 ```
 
-The `detect_probs()` method must return a dict. Routers that surface per-language confidence (LibreTranslate, Google, Azure) call `detect_probs()`, so a detector wired into those paths must implement it — a detector that only provides `detect()` will fail those confidence-bearing responses.
-
 ---
-
-## Without a Detection Plugin
-
-When only `--tx-engine` is provided, all detection falls back to the translator's `detect()` and `detect_probs()` methods. Most OVOS translators implement basic detection internally; however, accuracy is typically lower than a dedicated detector.
-
-To get best detection accuracy, always pass `--detect-engine ovos-lang-detector-plugin-langdetect` (or another dedicated detector).
+[← Prev](http-api.md) · [Home](index.md) · [Next →](api-compatibility.md)

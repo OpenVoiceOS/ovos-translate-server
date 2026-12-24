@@ -1,198 +1,98 @@
 # OpenVoiceOS Translate Server
 
-Turn any OVOS language plugin into an HTTP microservice for translation and
-language detection.
+<!-- agent-hint
+covers: what the server does, install, start, the client plugin, links into docs/
+source: ovos_translate_server/__init__.py, ovos_translate_server/__main__.py, pyproject.toml
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
-Pair it with the [companion client plugin](https://github.com/OpenVoiceOS/ovos-translate-server-plugin)
-to offload translation from an OVOS device, or point existing tooling at the
-[vendor-compatible endpoints](#vendor-compatible-endpoints) below.
-
-## Contents
-
-- [Install](#install)
-- [Usage](#usage)
-- [HTTP API](#http-api)
-- [AI agent integration](#ai-agent-integration): UTCP and MCP
-- [Vendor-compatible endpoints](#vendor-compatible-endpoints)
-- [Docker](#docker)
-- [Documentation](#documentation)
-- [Examples](#examples)
-- [Credits](#credits)
+This [OpenVoiceOS](https://openvoiceos.org) server offers a translation plugin over HTTP.
+It can also load a language detection plugin.
+Devices and programs send text to it, and it answers with a translation or a language code.
+It also accepts the request formats of other translation APIs, and AI agents can use it over UTCP or MCP.
 
 ## Install
 
-```bash
-pip install --pre ovos-translate-server
-```
-
-The server only hosts plugins. Install at least one translation plugin, and
-optionally a dedicated language-detection plugin, alongside it:
+The stable release on PyPI, 0.0.2, has only the native routes.
+These pages describe the prereleases, so allow them:
 
 ```bash
-pip install --pre ovos-translate-plugin-nllb              # translation
-pip install --pre ovos-lang-detector-classics-plugin langdetect  # detection (optional)
+uv pip install --prerelease=allow ovos-translate-server \
+    ovos-translate-plugin-nllb ovos-lang-detector-classics-plugin langdetect
 ```
 
-Optional extras:
+The server holds no translation model.
+The second line installs a translation plugin, a detection plugin and the `langdetect` library that the detector uses.
 
-| Extra | Installs | Enables |
-|-------|----------|---------|
-| `mcp` | `pip install --pre "ovos-translate-server[mcp]"` + `--mcp` flag | embedded MCP server at `/mcp`, see [docs/ai-agents.md](docs/ai-agents.md) |
-| `lang-names` | `pip install --pre "ovos-translate-server[lang-names]"` | human-readable language names in vendor `languages` responses |
-
-## Usage
-
-```bash
-$ ovos-translate-server --help
-usage: ovos-translate-server [-h] --tx-engine TX_ENGINE
-                             [--detect-engine DETECT_ENGINE]
-                             [--host HOST] [--port PORT]
-
-Run the OVOS Translate HTTP server.
-
-options:
-  -h, --help            show this help message and exit
-  --tx-engine TX_ENGINE
-                        OPM translation plugin entry-point name (required)
-  --detect-engine DETECT_ENGINE
-                        OPM language-detection plugin entry-point name (optional)
-  --host HOST           host to bind (default: 0.0.0.0)
-  --port PORT           TCP port (default: 9686)
-```
-
-For example, to serve the [NLLB plugin](https://github.com/OpenVoiceOS/ovos-translate-plugin-nllb)
-for translation and the `langdetect` detector from
-[Lang Classifier Classics](https://github.com/OpenVoiceOS/ovos-lang-detector-classics-plugin)
-for detection:
+## Start the server
 
 ```bash
 ovos-translate-server \
-  --tx-engine ovos-translate-plugin-nllb \
-  --detect-engine ovos-lang-detector-plugin-langdetect
+    --tx-engine ovos-translate-plugin-nllb \
+    --detect-engine ovos-lang-detector-plugin-langdetect
 ```
 
-When `--detect-engine` is omitted, detection falls back to the translation
-plugin's own `detect()` method. See [docs/detection.md](docs/detection.md).
+The NLLB plugin downloads its model on the first start.
+The server listens on `0.0.0.0`, port `9686`.
+It has no authentication, so do not expose the port to a network that you do not trust.
 
-## HTTP API
-
-The native API is unauthenticated and uses `GET` requests. The text to
-translate or detect is the **last path segment** and should be URL-encoded.
-
-| Method & path | Purpose |
-|---------------|---------|
-| `GET /status` | Plugin name and supported languages |
-| `GET /translate/{target}/{text}` | Translate, auto-detecting the source language |
-| `GET /translate/{source}/{target}/{text}` | Translate with an explicit source language |
-| `GET /detect/{text}` | Detect the language, returns a BCP-47 code |
-| `GET /classify/{text}` | Per-language confidence scores |
+Translate from Portuguese to English, then detect a language:
 
 ```bash
-curl http://localhost:9686/translate/en/o%20meu%20nome%20%C3%A9%20Casimiro
-# my name is Casimiro
-
+curl http://localhost:9686/translate/pt/en/o%20meu%20nome%20%C3%A9%20Casimiro
 curl http://localhost:9686/detect/o%20meu%20nome%20%C3%A9%20Casimiro
-# pt
 ```
 
-Full reference: [docs/index.md](docs/index.md).
+Each answer is plain text.
 
-## AI agent integration
+## Use it from OpenVoiceOS
 
-The server speaks two agent protocols. `GET /utcp` serves a UTCP manual and
-needs nothing extra. An MCP server at `/mcp` needs the `mcp` extra and the
-`--mcp` flag. Claude Code, Claude Desktop, opencode, Mistral Vibe, OVOS
-personas and generic UTCP or MCP clients can then translate text and detect languages.
-
-The recipes, the tool reference and the deployment notes are in
-[docs/ai-agents.md](docs/ai-agents.md).
-
-## Vendor-compatible endpoints
-
-The server mounts compat routers under per-vendor prefixes so existing tools,
-SDKs, and scripts that already target a commercial translation API can be
-pointed at your local OVOS instance with zero code changes. Typically this
-needs only a base-URL or endpoint override, which a DNS redirect to the server
-would also achieve.
-
-| Vendor | Prefix | Key endpoints | Client |
-|--------|--------|---------------|--------|
-| DeepL | `/deepl` | `POST /deepl/v2/translate` | official `deepl` SDK |
-| DeepLX | `/deeplx` | `POST /deeplx/translate` | community `deeplx-tr` / HTTP |
-| LibreTranslate | `/libretranslate` | `POST /libretranslate/translate`, `/detect`, `GET /libretranslate/languages` | official `libretranslatepy` |
-| Lingva Translate | `/lingva` | `GET /lingva/api/v1/{source}/{target}/{query}` | HTTP (no SDK) |
-| Google Cloud Translation | `/google` | `POST /google/language/translate/v2` | official `google-cloud-translate` |
-| Azure Translator | `/azure` | `POST /azure/translate` | official `azure-ai-translation-text<2` |
-| Amazon Translate | `/amazon` | `POST /amazon/translate/text` | official `boto3` |
-
-A runnable script for each lives in [`examples/`](examples/). Full endpoint
-reference, curl examples, and client-configuration snippets:
-[docs/api-compatibility.md](docs/api-compatibility.md).
+The client plugin [ovos-translate-server-plugin](https://github.com/OpenVoiceOS/ovos-translate-server-plugin) sends the work of a device to your server.
+Install it on the device:
 
 ```bash
-# DeepLX — simple {text, source_lang, target_lang} -> {code, data}
-curl -s http://localhost:9686/deeplx/translate \
-  -H "Content-Type: application/json" \
-  -d '{"text": "hello", "source_lang": "EN", "target_lang": "DE"}'
-
-# Lingva — GET path params; use "auto" to auto-detect the source
-curl -s "http://localhost:9686/lingva/api/v1/en/de/hello%20world"
+uv pip install ovos-translate-server-plugin
 ```
 
-## Docker
+Then set it in the `mycroft.conf` of the device.
+Replace `SERVER` with the address of your server.
 
-Any plugin can be served with a small Dockerfile:
-
-```dockerfile
-FROM python:3.11-slim
-
-RUN pip install --no-cache-dir --pre \
-    ovos-translate-server \
-    ovos-translate-plugin-nllb \
-    ovos-lang-detector-classics-plugin \
-    langdetect
-
-EXPOSE 9686
-ENTRYPOINT ["ovos-translate-server", \
-            "--tx-engine", "ovos-translate-plugin-nllb", \
-            "--detect-engine", "ovos-lang-detector-plugin-langdetect"]
+```json
+{
+  "language": {
+    "translation_module": "ovos-translate-plugin-server",
+    "detection_module": "ovos-lang-detector-plugin-server",
+    "ovos-translate-plugin-server": {"host": "http://SERVER:9686"},
+    "ovos-lang-detector-plugin-server": {"host": "http://SERVER:9686"}
+  }
+}
 ```
-
-Build and run:
-
-```bash
-docker build -t my-translate-server .
-docker run -p 9686:9686 my-translate-server
-```
-
-Each plugin can ship its own Dockerfile in its repository using
-`ovos-translate-server` as the base.
 
 ## Documentation
 
-| Document | Covers |
-|----------|--------|
-| [docs/index.md](docs/index.md) | Overview, installation, native HTTP API, plugin interface |
-| [docs/ai-agents.md](docs/ai-agents.md) | MCP and UTCP: agent recipes, tool reference, deployment |
-| [docs/api-compatibility.md](docs/api-compatibility.md) | Vendor routers: prefixes, endpoints, curl, client configuration |
-| [docs/language-codes.md](docs/language-codes.md) | Per-vendor language-code normalisation |
-| [docs/detection.md](docs/detection.md) | Language-detection priority and per-router behaviour |
-
-## Examples
-
-[`examples/`](examples/) holds one runnable script per vendor router (driving
-each vendor's real client SDK where one exists) plus a native-API script. See
-[examples/README.md](examples/README.md).
+| Page | What you get there |
+|------|--------------------|
+| [Configuration](docs/configuration.md) | Command line options, plugin settings, extras, Python use |
+| [Native HTTP API](docs/http-api.md) | The routes of the server and its error replies |
+| [Language detection](docs/detection.md) | Which routes use the detection plugin |
+| [Vendor-compatible routes](docs/api-compatibility.md) | DeepL, DeepLX, LibreTranslate, Lingva, Google, Azure and Amazon clients |
+| [Language codes](docs/language-codes.md) | What each route does with a language code |
+| [AI agents](docs/ai-agents.md) | MCP and UTCP |
+| [Containers](docs/custom-container.md) | Docker images, settings files and a reverse proxy |
+| [OVOS technical manual](https://openvoiceos.github.io/beta-technical-manual/translate-server/) | The server in the OpenVoiceOS system |
 
 ## Credits
 
-Developed by [TigreGótico](https://tigregotico.pt) for
-[OpenVoiceOS](https://openvoiceos.org).
+[TigreGótico](https://tigregotico.pt) develops this server for [OpenVoiceOS](https://openvoiceos.org).
 
 [![NGI0 Commons Fund](./ngi.png)](https://nlnet.nl/project/OpenVoiceOS)
 
-This project was funded through the [NGI0 Commons Fund](https://nlnet.nl/commonsfund),
-a fund established by [NLnet](https://nlnet.nl) with financial support from the
-European Commission's [Next Generation Internet](https://ngi.eu) programme, under
-the aegis of [DG Communications Networks, Content and Technology](https://commission.europa.eu/about-european-commission/departments-and-executive-agencies/communications-networks-content-and-technology_en)
-under grant agreement No [101135429](https://cordis.europa.eu/project/id/101135429).
+The [NGI0 Commons Fund](https://nlnet.nl/commonsfund) funded this project.
+[NLnet](https://nlnet.nl) established the fund with financial support from the European Commission's [Next Generation Internet](https://ngi.eu) programme.
+The fund is under the aegis of [DG Communications Networks, Content and Technology](https://commission.europa.eu/about-european-commission/departments-and-executive-agencies/communications-networks-content-and-technology_en), grant agreement No [101135429](https://cordis.europa.eu/project/id/101135429).
+
+## License
+
+[Apache License 2.0](LICENSE.md)
