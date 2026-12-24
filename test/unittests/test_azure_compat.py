@@ -244,9 +244,8 @@ class TestAzureTranslatorRouter:
         assert item["language"] == "und"
         assert item["score"] == 0.0
 
-    def test_languages_name_fallback_when_langcodes_fails(self):
-        """GET /languages must use code as name/nativeName when langcodes raises."""
-        from unittest.mock import patch
+    def test_an_unknown_language_is_named_by_its_code(self):
+        """GET /languages must use code as name/nativeName when the language is unknown."""
         from fastapi import FastAPI
         from ovos_translate_server.routers.azure_translator import make_azure_translator_router
 
@@ -262,8 +261,7 @@ class TestAzureTranslatorRouter:
         app = FastAPI()
         app.include_router(make_azure_translator_router(eng))
         c = TestClient(app)
-        with patch("langcodes.Language.get", side_effect=Exception("no such lang")):
-            resp = c.get("/azure/languages?api-version=3.0")
+        resp = c.get("/azure/languages?api-version=3.0")
         assert resp.status_code == 200
         entry = resp.json()["translation"]["xx-MYSTERY"]
         assert entry["name"] == "xx-MYSTERY"

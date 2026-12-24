@@ -146,9 +146,8 @@ class TestAmazonTranslateRouter:
         assert resp.status_code == 200
         assert resp.json()["SourceLanguageCode"] == "und"
 
-    def test_list_languages_name_fallback_when_langcodes_fails(self):
-        """GET /translate/languages must use code as LanguageName when langcodes raises."""
-        from unittest.mock import patch
+    def test_an_unknown_language_is_named_by_its_code(self):
+        """GET /translate/languages must use code as LanguageName when the language is unknown."""
         from fastapi import FastAPI
         from ovos_translate_server.routers.amazon_translate import make_amazon_translate_router
 
@@ -164,8 +163,7 @@ class TestAmazonTranslateRouter:
         app = FastAPI()
         app.include_router(make_amazon_translate_router(eng))
         c = TestClient(app)
-        with patch("langcodes.Language.get", side_effect=Exception("no such lang")):
-            resp = c.get("/amazon/translate/languages")
+        resp = c.get("/amazon/translate/languages")
         assert resp.status_code == 200
         lang_entry = resp.json()["Languages"][0]
         assert lang_entry["LanguageName"] == "xx-MYSTERY"

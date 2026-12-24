@@ -168,9 +168,8 @@ class TestLibreTranslateRouter:
         langs = {r["language"] for r in results}
         assert "en" in langs
 
-    def test_languages_name_fallback_when_langcodes_fails(self):
-        """When langcodes raises, language name must fall back to the code itself."""
-        from unittest.mock import patch
+    def test_an_unknown_language_is_named_by_its_code(self):
+        """An unknown language is named by its code."""
         from fastapi import FastAPI
         from ovos_translate_server.routers.libretranslate import make_libretranslate_router
 
@@ -186,9 +185,7 @@ class TestLibreTranslateRouter:
         app = FastAPI()
         app.include_router(make_libretranslate_router(eng))
         c = TestClient(app)
-        # Force langcodes to raise so the except branch executes
-        with patch("langcodes.Language.get", side_effect=Exception("no such lang")):
-            resp = c.get("/libretranslate/languages")
+        resp = c.get("/libretranslate/languages")
         assert resp.status_code == 200
         entries = resp.json()
         assert entries[0]["name"] == "xx-UNKNOWN"
