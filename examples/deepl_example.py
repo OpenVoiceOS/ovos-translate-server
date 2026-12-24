@@ -26,7 +26,7 @@ OVOS_HOST = "http://localhost:9686"
 
 def main(text: str, target_lang: str) -> None:
     # NOTE the trailing slash — it keeps the /deepl prefix when the SDK urljoins.
-    translator = deepl.Translator("ignored-key", server_url=f"{OVOS_HOST}/deepl/")
+    translator = deepl.DeepLClient("ignored-key", server_url=f"{OVOS_HOST}/deepl/")
     result = translator.translate_text(text, target_lang=target_lang)
     print(f"detected={result.detected_source_lang}  text={result.text!r}")
 

@@ -225,7 +225,7 @@ The official `deepl` library uses `https://api.deepl.com` as the server URL. Pas
 
 ```python
 import deepl
-translator = deepl.Translator("dummy-key", server_url="http://localhost:9686/deepl")
+translator = deepl.DeepLClient("dummy-key", server_url="http://localhost:9686/deepl/")
 result = translator.translate_text("Hello world", target_lang="DE")
 ```
 

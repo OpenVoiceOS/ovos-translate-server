@@ -24,7 +24,7 @@ Yes. `GET /utcp` serves a UTCP manual, and `--mcp` with the `mcp` extra serves M
 Pass a custom `server_url` when constructing the DeepL client:
 ```python
 import deepl
-translator = deepl.Translator("dummy-key", server_url="http://localhost:9686/deepl")
+translator = deepl.DeepLClient("dummy-key", server_url="http://localhost:9686/deepl/")
 result = translator.translate_text("Hello world", target_lang="DE")
 ```
 Any API key is accepted and silently ignored.
