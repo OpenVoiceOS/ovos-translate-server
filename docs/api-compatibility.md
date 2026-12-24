@@ -35,7 +35,8 @@ For this reason, each vendor has its own prefix.
 | Amazon | POST | `/amazon/translate/text` |
 | Amazon | GET | `/amazon/translate/languages` |
 
-A request body with a missing field gets a 422 reply on the DeepL, DeepLX, LibreTranslate and `/amazon/translate/text` routes.
+A POST request that lacks a required field or parameter gets a 422 reply on every vendor route except `POST /amazon`.
+On `POST /amazon`, such a request gets a 400 reply.
 The plugin errors give the replies that [Native HTTP API](http-api.md#errors) lists.
 
 ## Client scripts
@@ -44,7 +45,7 @@ The `examples/` directory has one script for each client.
 
 | Script | Client to install |
 |--------|-------------------|
-| [deepl_example.py](../examples/deepl_example.py) | `deepl` |
+| [deepl_example.py](../examples/deepl_example.py) | `deepl<2` |
 | [deeplx_example.py](../examples/deeplx_example.py) | `deeplx-tr` |
 | [libretranslate_example.py](../examples/libretranslate_example.py) | `libretranslatepy` |
 | [lingva_example.py](../examples/lingva_example.py) | none |
@@ -60,13 +61,13 @@ The server in these examples runs at `http://localhost:9686`.
 ```python
 import deepl
 
-translator = deepl.Translator("any-key", server_url="http://localhost:9686/deepl/")
-result = translator.translate_text("Hello world", target_lang="DE")
+client = deepl.DeepLClient("any-key", server_url="http://localhost:9686/deepl/")
+result = client.translate_text("Hello world", target_lang="DE")
 print(result.text)
 ```
 
 Keep the `/` at the end of `server_url`.
-Without it, the client drops the `/deepl` prefix.
+Without it, version 1.32.0 and earlier versions of `deepl` drop the `/deepl` prefix.
 
 `text` is a list in the raw request:
 

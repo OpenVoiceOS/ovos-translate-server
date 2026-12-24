@@ -64,7 +64,7 @@ The [UTCP manual](ai-agents.md#utcp-tools) builds its addresses from the request
 A proxy must therefore send the original `Host` header and the `X-Forwarded-Proto` header.
 
 The web server, uvicorn, trusts `X-Forwarded-Proto` only from the addresses in `FORWARDED_ALLOW_IPS`.
-By default, that is `127.0.0.1`.
+By default, these are `127.0.0.1` and `::1`.
 When the proxy has another address, set the variable to that address.
 Set it to `*` only when nothing except the proxy can reach the server.
 

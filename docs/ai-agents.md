@@ -136,7 +136,8 @@ Keep `ovos_translate` as the manual name, so that the tool names match the table
 ## OpenVoiceOS agents
 
 [ovos-tool-adapters](https://github.com/OpenVoiceOS/ovos-tool-adapters) has two toolbox plugins that reach this server.
-Install the one that you need, with its extra:
+Install the one that you need, with its extra.
+The stable release, 0.1.2, uses older client APIs of MCP and UTCP, so allow prereleases:
 
 ```bash
 uv pip install --prerelease=allow "ovos-tool-adapters[mcp]"

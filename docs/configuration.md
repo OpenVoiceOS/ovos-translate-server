@@ -64,14 +64,15 @@ Read the keys of this one in [ovos-translate-plugin-nllb](https://github.com/Ope
 | Extra | Package it adds | Effect |
 |-------|-----------------|--------|
 | `mcp` | `fastmcp` | The `--mcp` option works |
-| `lang-names` | `langcodes` | Lists of languages can give names |
+| `lang-names` | `langcodes` | With `language-data`, lists of languages give names |
 
 ```bash
-uv pip install --prerelease=allow "ovos-translate-server[mcp,lang-names]"
+uv pip install --prerelease=allow "ovos-translate-server[mcp,lang-names]" language-data
 ```
 
 The LibreTranslate, Azure and Amazon lists of languages use `langcodes` for each name.
-Without it, the name is the language code.
+`langcodes` reads the names from the `language-data` package, which the extra does not install.
+Without one of the two packages, the name is the language code.
 
 ## Use from Python
 
