@@ -10,6 +10,8 @@ from typing import Optional
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from ovos_translate_server.languages import translate as tx_translate
+
 
 class DeepLXTranslateRequest(BaseModel):
     """Request body for POST /translate (DeepLX schema)."""
@@ -52,7 +54,7 @@ def make_deeplx_router(engine) -> APIRouter:
         """
         source: Optional[str] = None if request.source_lang.lower() == "auto" else request.source_lang.lower()
         target = request.target_lang.lower()
-        translated = engine.tx.translate(request.text, target=target, source=source)
+        translated = tx_translate(engine, request.text, target=target, source=source)
         return DeepLXTranslateResponse(code=200, data=translated or "")
 
     return router

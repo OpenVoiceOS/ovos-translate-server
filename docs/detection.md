@@ -11,13 +11,9 @@ Detection is provided by one of two sources, checked in order:
 1. **Dedicated detection plugin** — loaded when `--detect-engine` is passed on the CLI (or `detect_engine` is passed to `start_translate_server()`). Uses `engine.detect.detect()` / `engine.detect.detect_probs()`.
 2. **Translator fallback** — when no detection plugin is loaded, `engine.tx.detect()` / `engine.tx.detect_probs()` are called on the translator instance.
 
-Source: the `detect` / `classify` handlers in `create_app()` — `ovos_translate_server/__init__.py`.
+When the translator has no such method, the detection endpoints answer `501`. The base class `LanguageTranslator` has none.
 
-```python
-if engine.detect is not None:
-    return engine.detect.detect(utterance)
-return engine.tx.detect(utterance)
-```
+Source: `ovos_translate_server/languages.py`.
 
 ---
 
@@ -46,8 +42,12 @@ Each vendor router calls detection slightly differently to match the vendor's re
 | Azure `/translate` | `detect_probs()` (when `from` omitted) | `detectedLanguage.language` + `score` |
 | Azure `/detect` | `detect_probs()` | `language` + `score` per item |
 | Amazon `/translate/text` | `detect()` (when `SourceLanguageCode: "auto"`) | `SourceLanguageCode` in response |
-| DeepLX `/translate` | delegated to the translator (when `source_lang: "auto"`) | not surfaced — response is `{code, data}` only |
-| Lingva `/api/v1/...` | delegated to the translator (when `source: "auto"`) | not surfaced — response is `{translation}` only |
+| DeepLX `/translate` | the source for the translator (when `source_lang: "auto"`) | not surfaced — response is `{code, data}` only |
+| Lingva `/api/v1/...` | the source for the translator (when `source: "auto"`) | not surfaced — response is `{translation}` only |
+
+---
+
+On every translation route, a request with no source language uses the detection plugin to find it. With no plugin, the translator gets no source, and some translators reject that.
 
 ---
 
@@ -67,6 +67,6 @@ The `detect_probs()` method must return a dict. Routers that surface per-languag
 
 ## Without a Detection Plugin
 
-When only `--tx-engine` is provided, all detection falls back to the translator's `detect()` and `detect_probs()` methods. Most OVOS translators implement basic detection internally; however, accuracy is typically lower than a dedicated detector.
+When only `--tx-engine` is provided, detection uses the translator's own `detect()` and `detect_probs()` methods, if it has them. If it has none, `/detect`, `/classify`, LibreTranslate `/detect` and the MCP tool `detect_language` answer `501`. Google and Azure `/detect` answer `und` with confidence 0.
 
 To get best detection accuracy, always pass `--detect-engine ovos-lang-detector-plugin-langdetect` (or another dedicated detector).

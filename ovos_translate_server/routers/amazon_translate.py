@@ -6,6 +6,8 @@ from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from ovos_translate_server.languages import detect, translate as tx_translate
+
 
 class AmazonTranslateRequest(BaseModel):
     """Request body for Amazon Translate TranslateText action."""
@@ -39,14 +41,11 @@ def make_amazon_translate_router(engine) -> APIRouter:
 
     def _translate(req: AmazonTranslateRequest) -> AmazonTranslateResponse:
         source = None if req.SourceLanguageCode == "auto" else req.SourceLanguageCode
-        translated = engine.tx.translate(req.Text, target=req.TargetLanguageCode, source=source)
+        translated = tx_translate(engine, req.Text, target=req.TargetLanguageCode, source=source)
         actual_source = req.SourceLanguageCode
         if source is None:
             try:
-                if engine.detect is not None:
-                    actual_source = engine.detect.detect(req.Text)
-                else:
-                    actual_source = engine.tx.detect(req.Text)
+                actual_source = detect(engine, req.Text)
             except Exception:
                 actual_source = "und"
         return AmazonTranslateResponse(
