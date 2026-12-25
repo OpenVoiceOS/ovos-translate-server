@@ -1,92 +1,84 @@
-# Custom containers for ovos-translate-server
+# Containers
 
-The base image contains only the server.  Add a real translation engine by
-installing a plugin on top.
+<!-- agent-hint
+covers: the Dockerfile and compose file of the repository, an image with your plugins, a reverse proxy
+source: Dockerfile, docker-compose.yml, config/mycroft.conf, ovos_translate_server/__init__.py
+generated: no
+verify: python3 docs/check_examples.py
+see: configuration.md, ai-agents.md
+-->
 
-## Quick example — NLLB (local neural translation, 200 languages)
+This page shows how to run the server in a container.
 
-```dockerfile
-FROM ghcr.io/openvoiceos/ovos-translate-server:dev
+## The files of the repository
 
-RUN pip install --no-cache-dir --pre ovos-translate-plugin-nllb \
-                               ovos-lang-detector-fasttext-plugin
+`Dockerfile` installs `ovos-translate-server` and `ovos-translate-server-plugin` with no `--pre` flag.
+The image therefore gets the stable release of the server.
+That release has only the native routes, with no vendor routes, `/utcp` or MCP.
 
-COPY config/mycroft.conf /config/mycroft/mycroft.conf
-
-CMD ["--tx-engine", "ovos-translate-plugin-nllb", \
-     "--detect-engine", "ovos-lang-detector-fasttext-plugin", \
-     "--host", "0.0.0.0", "--port", "9686"]
-```
-
-`config/mycroft.conf` for this image:
-
-```json
-{
-  "language": {
-    "detection_module": "ovos-lang-detector-fasttext-plugin",
-    "translation_module": "ovos-translate-plugin-nllb",
-    "ovos-translate-plugin-nllb": {
-      "model": "facebook/nllb-200-distilled-600M"
-    }
-  }
-}
-```
-
-Build and run:
+`docker-compose.yml` builds that image and publishes it on port `8080`.
+The server in it uses the client plugin, so another translation server does the work.
+By default, these are public servers that the client plugin lists.
+To use your own server, set `host` in the two plugin sections of `config/mycroft.conf`, under `language`.
+The stable release reads the plugin settings only from the `language` section.
+The places that [Configuration](configuration.md#plugin-settings) lists apply to the prereleases.
 
 ```bash
-docker build -t my-translate-nllb .
-docker run -p 8080:9686 my-translate-nllb
-curl "http://localhost:8080/translate/en/Olá mundo"
+docker compose up --build
+curl http://localhost:8080/status
 ```
 
-## Compose override for the custom image
+## An image with your plugins
 
-```yaml
-services:
-  ovos-translate:
-    build: .
-    image: my-translate-nllb
-    command:
-      - "--tx-engine"
-      - "ovos-translate-plugin-nllb"
-      - "--detect-engine"
-      - "ovos-lang-detector-fasttext-plugin"
-      - "--host"
-      - "0.0.0.0"
-      - "--port"
-      - "9686"
-    volumes:
-      - ./config:/config/mycroft
-      - ~/.cache/huggingface:/root/.cache/huggingface
+This image installs the prereleases and runs NLLB on your machine.
+
+```dockerfile
+FROM python:3.11-slim
+
+RUN pip install --no-cache-dir --pre ovos-translate-server \
+    ovos-translate-plugin-nllb ovos-lang-detector-classics-plugin langdetect
+
+ENV XDG_CONFIG_HOME=/config
+EXPOSE 9686
+
+ENTRYPOINT ["ovos-translate-server", \
+            "--tx-engine", "ovos-translate-plugin-nllb", \
+            "--detect-engine", "ovos-lang-detector-plugin-langdetect"]
 ```
 
-## Other plugin options
+```bash
+docker build -t my-translate-server .
+docker run -p 9686:9686 \
+    -v "$PWD/settings:/config/mycroft" \
+    -v nllb-models:/root/.local/share/ctranslate2 \
+    my-translate-server
+```
 
-| Plugin | Notes |
-|---|---|
-| `ovos-translate-plugin-nllb` | Facebook NLLB-200, 200 languages, runs locally |
-| `ovos-lang-detector-fasttext-plugin` | fastText lid.176, CPU-only, tiny |
-| `ovos-lang-detector-classics-plugin` | Ensemble of classic detectors |
+The first volume holds your `mycroft.conf`.
+Put the plugin settings in the places that [Configuration](configuration.md#plugin-settings) lists.
+The second volume keeps the NLLB model between runs.
 
-## Public servers (used by the proxy config)
+For MCP, install `"ovos-translate-server[mcp]"` and add `--mcp` to the `ENTRYPOINT`.
 
-The root `docker-compose.yml` uses `ovos-translate-plugin-server` and
-`ovos-lang-detector-plugin-server` (proxy mode), which forward requests to the
-community NLLB cluster.  The hardcoded public server list in
-[`ovos-translate-server-plugin`](https://github.com/OpenVoiceOS/ovos-translate-server-plugin)
-is:
+## Reverse proxy
 
-- `https://nllb.tigregotico.pt` (translation and language detection)
-- `https://translator.smartgic.io/nllb` (translation and language detection)
-- `https://ovosnllb.ziggyai.online` (language detection only)
+The [UTCP manual](ai-agents.md#utcp-tools) builds its addresses from the request that it answers.
+A proxy must therefore send the original `Host` header and the `X-Forwarded-Proto` header.
 
-The proxy plugins shuffle these on each request.  There is no environment
-variable to set a custom host; edit `config/mycroft.conf` instead.
+The web server, uvicorn, trusts `X-Forwarded-Proto` only from the addresses in `FORWARDED_ALLOW_IPS`.
+By default, these are `127.0.0.1` and `::1`.
+When the proxy has another address, set the variable to that address.
+Set it to `*` only when nothing except the proxy can reach the server.
 
-## UTCP / MCP
+```bash
+docker run -e FORWARDED_ALLOW_IPS='*' -p 127.0.0.1:9686:9686 my-translate-server
+```
 
-The server serves `GET /utcp` with no extra. To serve MCP from a container,
-install `ovos-translate-server[mcp]` and add `--mcp` to the command.
-[ai-agents.md](ai-agents.md) has a tested Dockerfile and the reverse-proxy
-settings.
+Serve the server at the root of a host name.
+The command has no option for a path prefix.
+
+The server has no authentication.
+Add it in the proxy when the address is public.
+
+---
+[← Prev](ai-agents.md) · [Home](index.md)

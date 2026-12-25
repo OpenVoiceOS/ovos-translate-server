@@ -1,304 +1,197 @@
-# API Compatibility — `ovos-translate-server`
+# Vendor-compatible routes
 
-`ovos-translate-server` exposes several vendor-compatible routers so that existing clients written for LibreTranslate, DeepL, Google Cloud Translation, Azure Translator, Amazon Translate, or Lingva Translate can point at this server with minimal or no code changes.
+<!-- agent-hint
+covers: the routes, client setup and limits for seven vendor APIs
+source: ovos_translate_server/routers/, test/end2end/sdk_patches.py, examples/
+generated: no
+verify: python3 docs/check_examples.py
+see: language-codes.md, detection.md
+-->
 
----
+A program that uses a commercial translation API can send its requests to this server.
+Change the base address of the client to the address of the server, with the vendor prefix.
+The server accepts any API key or authorization header and does not check it.
 
-## Why Vendor Prefixes?
+## Routes
 
-LibreTranslate and Azure Translator both define `/translate`, `/detect`, and `/languages` at the root level. If the routers were mounted without a prefix in the same FastAPI app, the last-registered router would silently shadow the earlier ones — resulting in some vendors' endpoints being unreachable.
+LibreTranslate and Azure both define `/translate`, `/detect` and `/languages`.
+For this reason, each vendor has its own prefix.
 
-Every router is therefore mounted under a unique vendor prefix:
+| Vendor | Method | Path |
+|--------|--------|------|
+| DeepL | POST | `/deepl/v2/translate` |
+| DeepLX | POST | `/deeplx/translate` |
+| LibreTranslate | POST | `/libretranslate/translate` |
+| LibreTranslate | POST | `/libretranslate/detect` |
+| LibreTranslate | GET | `/libretranslate/languages` |
+| Lingva | GET | `/lingva/api/v1/{source}/{target}/{query}` |
+| Google | POST | `/google/language/translate/v2` |
+| Google | POST | `/google/language/translate/v2/detect` |
+| Google | GET | `/google/language/translate/v2/languages` |
+| Azure | POST | `/azure/translate` |
+| Azure | POST | `/azure/detect` |
+| Azure | GET | `/azure/languages` |
+| Amazon | POST | `/amazon` |
+| Amazon | POST | `/amazon/translate/text` |
+| Amazon | GET | `/amazon/translate/languages` |
 
-| Vendor | Prefix |
-|--------|--------|
-| LibreTranslate | `/libretranslate` |
-| DeepL | `/deepl` |
-| DeepLX | `/deeplx` |
-| Google Cloud Translation v2 | `/google` |
-| Azure Translator v3 | `/azure` |
-| Amazon Translate | `/amazon` |
-| Lingva Translate | `/lingva` |
+A POST request that lacks a required field or parameter gets a 422 reply on every vendor route except `POST /amazon`.
+On `POST /amazon`, such a request gets a 400 reply.
+An error of the translation plugin gives one of the replies that [Native HTTP API](http-api.md#errors) lists.
+An error of the detection plugin gives no error reply on the DeepL, Google, Azure and Amazon routes.
+The language in the reply is then `UND` on DeepL and `und` on the other three.
 
-Without these prefixes, `/translate` would be registered by multiple routers and only the last registration would be reachable.
+## Client scripts
 
----
+The `examples/` directory has one script for each client.
 
-## Endpoint Reference
+| Script | Client to install |
+|--------|-------------------|
+| [deepl_example.py](../examples/deepl_example.py) | `deepl<2` |
+| [deeplx_example.py](../examples/deeplx_example.py) | `deeplx-tr`, `marshmallow<4` |
+| [libretranslate_example.py](../examples/libretranslate_example.py) | `libretranslatepy` |
+| [lingva_example.py](../examples/lingva_example.py) | none |
+| [google_example.py](../examples/google_example.py) | `google-cloud-translate` |
+| [azure_example.py](../examples/azure_example.py) | `azure-ai-translation-text<2` |
+| [amazon_example.py](../examples/amazon_example.py) | `boto3` |
+| [native_example.py](../examples/native_example.py) | none |
 
-| Vendor | Method | Path | Auth Header | Lang Code Format | Notes |
-|--------|--------|------|-------------|-----------------|-------|
-| LibreTranslate | POST | `/libretranslate/translate` | `api_key` body field (ignored) | lowercase BCP-47 | `source="auto"` triggers auto-detect |
-| LibreTranslate | POST | `/libretranslate/detect` | `api_key` body field (ignored) | lowercase BCP-47 | Returns list sorted by confidence desc |
-| LibreTranslate | GET | `/libretranslate/languages` | — | lowercase BCP-47 | Returns `{code, name}` list |
-| DeepL | POST | `/deepl/v2/translate` | `Authorization: DeepL-Auth-Key …` (ignored) | uppercase BCP-47 e.g. `EN-US` | Accepts/returns uppercase; normalised internally |
-| DeepLX | POST | `/deeplx/translate` | — | case-insensitive BCP-47 | `{text, source_lang, target_lang}` → `{code, data}`; `source_lang: "auto"` triggers auto-detect |
-| Google | POST | `/google/language/translate/v2` | `key` query param or `Authorization` header (ignored) | lowercase BCP-47 | `q` may be string or list |
-| Google | POST | `/google/language/translate/v2/detect` | `key` query param or `Authorization` header (ignored) | lowercase BCP-47 | `q` may be string or list |
-| Google | GET | `/google/language/translate/v2/languages` | `key` query param or `Authorization` header (ignored) | lowercase BCP-47 | Optional `target` query param accepted |
-| Azure | POST | `/azure/translate` | `Ocp-Apim-Subscription-Key` header (ignored) | BCP-47 | `to` and `from` are query params; `to` can be comma-separated |
-| Azure | POST | `/azure/detect` | `Ocp-Apim-Subscription-Key` header (ignored) | BCP-47 | Body is JSON array of `{"Text": "…"}` items |
-| Azure | GET | `/azure/languages` | — | BCP-47 | `api-version` query param accepted |
-| Amazon | POST | `/amazon/translate/text` | `Authorization` (AWS SigV4, ignored) | BCP-47 | `SourceLanguageCode: "auto"` triggers auto-detect |
-| Amazon | GET | `/amazon/translate/languages` | `Authorization` (ignored) | BCP-47 | Returns `{Languages: [{LanguageCode, LanguageName}]}` |
-| Lingva | GET | `/lingva/api/v1/{source}/{target}/{query}` | — | lowercase BCP-47 | Path params; `source: "auto"` triggers auto-detect; returns `{translation}` |
+The server in these examples runs at `http://localhost:9686`.
 
----
-
-## Curl Examples
-
-### LibreTranslate — Translate
-
-```bash
-curl -s -X POST http://localhost:9686/libretranslate/translate \
-  -H 'Content-Type: application/json' \
-  -d '{"q": "Hello world", "source": "en", "target": "de"}'
-# {"translatedText": "Hallo Welt"}
-```
-
-### LibreTranslate — Detect
-
-```bash
-curl -s -X POST http://localhost:9686/libretranslate/detect \
-  -H 'Content-Type: application/json' \
-  -d '{"q": "Bonjour le monde"}'
-# [{"language": "fr", "confidence": 0.97}, {"language": "en", "confidence": 0.02}]
-```
-
-### LibreTranslate — Languages
-
-```bash
-curl -s http://localhost:9686/libretranslate/languages
-# [{"code": "en", "name": "English"}, {"code": "de", "name": "German"}, ...]
-```
-
-### DeepL — Translate
-
-```bash
-curl -s -X POST http://localhost:9686/deepl/v2/translate \
-  -H 'Content-Type: application/json' \
-  -H 'Authorization: DeepL-Auth-Key dummy-key' \
-  -d '{"text": ["Hello world"], "target_lang": "DE"}'
-# {"translations": [{"detected_source_language": "EN", "text": "Hallo Welt"}]}
-```
-
-### DeepLX — Translate
-
-DeepLX uses a simpler single-endpoint schema than the official DeepL v2 API.
-
-```bash
-curl -s -X POST http://localhost:9686/deeplx/translate \
-  -H 'Content-Type: application/json' \
-  -d '{"text": "Hello world", "source_lang": "EN", "target_lang": "DE"}'
-# {"code": 200, "data": "Hallo Welt"}
-```
-
-```bash
-# Auto-detect the source language
-curl -s -X POST http://localhost:9686/deeplx/translate \
-  -H 'Content-Type: application/json' \
-  -d '{"text": "Bonjour le monde", "source_lang": "auto", "target_lang": "EN"}'
-```
-
-### Google Cloud Translation — Translate
-
-```bash
-curl -s -X POST http://localhost:9686/google/language/translate/v2 \
-  -H 'Content-Type: application/json' \
-  -d '{"q": "Hello world", "target": "fr"}'
-# {"data": {"translations": [{"translatedText": "Bonjour le monde", "detectedSourceLanguage": "en"}]}}
-```
-
-### Google Cloud Translation — Detect
-
-```bash
-curl -s -X POST http://localhost:9686/google/language/translate/v2/detect \
-  -H 'Content-Type: application/json' \
-  -d '{"q": "Bonjour le monde"}'
-# {"data": {"detections": [[{"language": "fr", "confidence": 0.97, "isReliable": false}]]}}
-```
-
-### Google Cloud Translation — Languages
-
-```bash
-curl -s 'http://localhost:9686/google/language/translate/v2/languages?target=en'
-# {"data": {"languages": [{"language": "en"}, {"language": "de"}, ...]}}
-```
-
-### Azure Translator — Translate
-
-```bash
-curl -s -X POST 'http://localhost:9686/azure/translate?to=de&api-version=3.0' \
-  -H 'Content-Type: application/json' \
-  -H 'Ocp-Apim-Subscription-Key: dummy-key' \
-  -d '[{"Text": "Hello world"}]'
-# [{"detectedLanguage": {"language": "en", "score": 0.95}, "translations": [{"text": "Hallo Welt", "to": "DE"}]}]
-```
-
-### Azure Translator — Detect
-
-```bash
-curl -s -X POST 'http://localhost:9686/azure/detect?api-version=3.0' \
-  -H 'Content-Type: application/json' \
-  -d '[{"Text": "Hallo Welt"}]'
-# [{"language": "de", "score": 0.97, "isTranslationSupported": true, "isTransliterationSupported": false}]
-```
-
-### Azure Translator — Languages
-
-```bash
-curl -s 'http://localhost:9686/azure/languages?api-version=3.0'
-# {"translation": {"en": {"name": "English", "nativeName": "English", "dir": "ltr"}, ...}}
-```
-
-### Amazon Translate — Translate Text
-
-```bash
-curl -s -X POST http://localhost:9686/amazon/translate/text \
-  -H 'Content-Type: application/json' \
-  -d '{"Text": "Hello world", "SourceLanguageCode": "en", "TargetLanguageCode": "de"}'
-# {"TranslatedText": "Hallo Welt", "SourceLanguageCode": "en", "TargetLanguageCode": "de"}
-```
-
-### Amazon Translate — List Languages
-
-```bash
-curl -s http://localhost:9686/amazon/translate/languages
-# {"Languages": [{"LanguageCode": "en", "LanguageName": "English"}, ...]}
-```
-
-### Lingva Translate — Translate
-
-Lingva uses a GET endpoint with path parameters. URL-encode the query text;
-use `auto` as the source language for automatic detection.
-
-```bash
-curl -s 'http://localhost:9686/lingva/api/v1/en/de/hello%20world'
-# {"translation": "Hallo Welt"}
-```
-
-```bash
-# Auto-detect the source language
-curl -s 'http://localhost:9686/lingva/api/v1/auto/fr/bonjour'
-```
-
----
-
-## Path-Conflict Problem — Detailed Explanation
-
-Consider these two real vendor APIs:
-
-- **LibreTranslate**: `POST /translate`, `POST /detect`, `GET /languages`
-- **Azure Translator**: `POST /translate`, `POST /detect`, `GET /languages`
-
-Both define identical paths. FastAPI `include_router` adds routes to a shared route table in registration order. The second router's routes would shadow the first's because FastAPI matches the first registered route that fits. The result: Azure routes would be unreachable (registered second) or LibreTranslate routes would be unreachable depending on order — either way, half the API is broken.
-
-The solution implemented in `create_app()` — `ovos_translate_server/__init__.py` — is to mount every router with a unique prefix:
-
-```python
-app.include_router(make_deepl_router(engine))             # prefix="/deepl"
-app.include_router(make_deeplx_router(engine))            # prefix="/deeplx"
-app.include_router(make_libretranslate_router(engine))    # prefix="/libretranslate"
-app.include_router(make_lingva_router(engine))            # prefix="/lingva"
-app.include_router(make_amazon_translate_router(engine))  # prefix="/amazon"
-app.include_router(make_google_translate_router(engine))  # prefix="/google"
-app.include_router(make_azure_translator_router(engine))  # prefix="/azure"
-```
-
-Each `make_*_router()` factory sets the prefix on the `APIRouter` it returns, so the prefix is co-located with the router definition and cannot be accidentally omitted.
-
----
-
-## Pointing Existing Clients at This Server
-
-### LibreTranslate Python client
-
-```python
-import libretranslatepy
-lt = libretranslatepy.LibreTranslateAPI("http://localhost:9686/libretranslate/")
-result = lt.translate("Hello", "en", "de")
-```
-
-### DeepL Python client
-
-The official `deepl` library uses `https://api.deepl.com` as the server URL. Pass a custom `server_url`:
+## DeepL
 
 ```python
 import deepl
-translator = deepl.Translator("dummy-key", server_url="http://localhost:9686/deepl")
-result = translator.translate_text("Hello world", target_lang="DE")
+
+client = deepl.DeepLClient("any-key", server_url="http://localhost:9686/deepl/")
+result = client.translate_text("Hello world", target_lang="DE")
+print(result.text)
 ```
 
-### DeepLX client
+Keep the `/` at the end of `server_url`.
+Without it, version 1.32.0 and earlier versions of `deepl` drop the `/deepl` prefix.
 
-DeepLX ships **no official Python SDK** — it is normally consumed by CLI tools
-and browser extensions over plain HTTP (see the curl example above). The
-maintained community client `deeplx-tr` exposes a `url` knob that can point at
-this server's `/deeplx/translate` endpoint:
+`text` is a list in the raw request:
+
+```bash
+curl -X POST http://localhost:9686/deepl/v2/translate \
+    -H 'Content-Type: application/json' \
+    -d '{"text": ["Hello world"], "source_lang": "EN", "target_lang": "DE"}'
+```
+
+The server has only the translate route of DeepL.
+It has no route for the list of languages ([issue #89](https://github.com/OpenVoiceOS/ovos-translate-server/issues/89)).
+
+## DeepLX
+
+The request holds `text`, `source_lang` and `target_lang`.
+The reply holds `code` and `data`.
+Install `marshmallow<4` with `deeplx-tr`, because its import fails with `marshmallow` 4.
+
+```bash
+curl -X POST http://localhost:9686/deeplx/translate \
+    -H 'Content-Type: application/json' \
+    -d '{"text": "Hello world", "source_lang": "EN", "target_lang": "DE"}'
+```
 
 ```python
 from deeplx_tr import deeplx_client
 
-result = deeplx_client(
-    "Hello world",
-    source_lang="en",
-    target_lang="de",
-    url="http://localhost:9686/deeplx/translate",
-)
+result = deeplx_client("Hello world", source_lang="en", target_lang="de",
+                       url="http://localhost:9686/deeplx/translate")
 ```
 
-### Google Cloud Translation client
+## LibreTranslate
 
-Most Google clients accept a `client_options` argument with a custom API endpoint:
+The POST routes accept a JSON body or a form body.
+`q` is one string, not a list.
+
+```bash
+curl -X POST http://localhost:9686/libretranslate/translate \
+    -H 'Content-Type: application/json' \
+    -d '{"q": "Hello world", "source": "en", "target": "de"}'
+```
 
 ```python
-from google.cloud import translate_v2 as translate
-from google.api_core.client_options import ClientOptions
+from libretranslatepy import LibreTranslateAPI
 
-client = translate.Client(
-    client_options=ClientOptions(api_endpoint="http://localhost:9686/google")
-)
-result = client.translate("Hello world", target_language="de")
+client = LibreTranslateAPI("http://localhost:9686/libretranslate/")
+print(client.translate("Hello world", "en", "de"))
 ```
 
-### Azure SDK
+## Lingva
 
-Configure the `endpoint` when creating the `TextTranslationClient`:
+The languages and the text are parts of the path.
+
+```bash
+curl http://localhost:9686/lingva/api/v1/en/de/hello%20world
+```
+
+A text with `/` between other characters gives a 404 reply on this route, percent-encoded or not.
+
+## Google Cloud Translation v2
+
+```python
+from google.auth.credentials import AnonymousCredentials
+from google.cloud import translate_v2
+
+client = translate_v2.Client(
+    credentials=AnonymousCredentials(),
+    client_options={"api_endpoint": "http://localhost:9686/google"},
+)
+print(client.translate("Hello world", target_language="de")["translatedText"])
+```
+
+`q` can be a string or a list of strings.
+The server ignores the `format` field.
+
+## Azure Translator v3
+
+Use the 1.x versions of `azure-ai-translation-text`.
 
 ```python
 from azure.ai.translation.text import TextTranslationClient
 from azure.core.credentials import AzureKeyCredential
 
-client = TextTranslationClient(
-    endpoint="http://localhost:9686/azure",
-    credential=AzureKeyCredential("dummy-key"),
-)
+client = TextTranslationClient(endpoint="http://localhost:9686/azure",
+                               credential=AzureKeyCredential("any-key"))
+result = client.translate(body=["Hello world"], to_language=["de"])
+print(result[0].translations[0].text)
 ```
 
-### Amazon Translate boto3 client
+In a raw request, `to` holds one or more target languages with commas between them.
+The reply writes each target code in uppercase.
+
+```bash
+curl -X POST 'http://localhost:9686/azure/translate?api-version=3.0&from=en&to=de,fr' \
+    -H 'Content-Type: application/json' \
+    -d '[{"Text": "Hello world"}]'
+```
+
+The server ignores `api-version` and `scope`.
+
+## Amazon Translate
 
 ```python
 import boto3
-client = boto3.client(
-    "translate",
-    endpoint_url="http://localhost:9686/amazon",
-    region_name="us-east-1",
-    aws_access_key_id="dummy",
-    aws_secret_access_key="dummy",
-)
-result = client.translate_text(Text="Hello world", SourceLanguageCode="en", TargetLanguageCode="de")
+
+client = boto3.client("translate", endpoint_url="http://localhost:9686/amazon",
+                      region_name="us-east-1",
+                      aws_access_key_id="any", aws_secret_access_key="any")
+result = client.translate_text(Text="Hello world",
+                               SourceLanguageCode="en", TargetLanguageCode="de")
+print(result["TranslatedText"])
 ```
 
-### Lingva Translate client
+`boto3` sends each action to `POST /amazon` with an `X-Amz-Target` header.
+`ListLanguages` gives the list of languages.
+The server handles every other action name as `TranslateText`.
 
-Lingva ships **no official Python SDK** — its REST API is consumed over plain
-HTTP. Point any HTTP client at the `/lingva` prefix and URL-encode the query:
-
-```python
-import urllib.parse
-import httpx
-
-query = urllib.parse.quote("Hello world", safe="")
-resp = httpx.get(f"http://localhost:9686/lingva/api/v1/en/de/{query}")
-result = resp.json()["translation"]
+```bash
+curl -X POST http://localhost:9686/amazon/translate/text \
+    -H 'Content-Type: application/json' \
+    -d '{"Text": "Hello world", "SourceLanguageCode": "en", "TargetLanguageCode": "de"}'
 ```
+
+---
+[← Prev](detection.md) · [Home](index.md) · [Next →](language-codes.md)
