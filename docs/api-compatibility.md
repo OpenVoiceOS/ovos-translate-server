@@ -127,7 +127,7 @@ The languages and the text are parts of the path.
 curl http://localhost:9686/lingva/api/v1/en/de/hello%20world
 ```
 
-A text that holds `/` gives a 404 reply on this route, percent-encoded or not.
+A text with `/` between other characters gives a 404 reply on this route, percent-encoded or not.
 
 ## Google Cloud Translation v2
 

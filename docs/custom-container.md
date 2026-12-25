@@ -19,7 +19,9 @@ That release has only the native routes, with no vendor routes, `/utcp` or MCP.
 `docker-compose.yml` builds that image and publishes it on port `8080`.
 The server in it uses the client plugin, so another translation server does the work.
 By default, these are public servers that the client plugin lists.
-To use your own server, set `host` in `config/mycroft.conf`.
+To use your own server, set `host` in the two plugin sections of `config/mycroft.conf`, under `language`.
+The stable release reads the plugin settings only from the `language` section.
+The places that [Configuration](configuration.md#plugin-settings) lists apply to the prereleases.
 
 ```bash
 docker compose up --build
