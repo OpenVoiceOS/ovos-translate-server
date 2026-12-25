@@ -60,6 +60,9 @@ A plugin that raises an error gives one of these replies:
 The body of a 400 or 503 reply is JSON with `error`, the name of the error, and `detail`, its message.
 Any other error gives a 500 reply.
 
+A translation with no source language catches an error of the detection plugin.
+[Language detection](detection.md#translation-with-no-source-language) tells what the server does then.
+
 The server sends CORS headers that allow every origin.
 
 ---

@@ -37,7 +37,9 @@ For this reason, each vendor has its own prefix.
 
 A POST request that lacks a required field or parameter gets a 422 reply on every vendor route except `POST /amazon`.
 On `POST /amazon`, such a request gets a 400 reply.
-The plugin errors give the replies that [Native HTTP API](http-api.md#errors) lists.
+An error of the translation plugin gives one of the replies that [Native HTTP API](http-api.md#errors) lists.
+An error of the detection plugin gives no error reply on the DeepL, Google, Azure and Amazon routes.
+The language in the reply is then `UND` on DeepL and `und` on the other three.
 
 ## Client scripts
 
@@ -46,7 +48,7 @@ The `examples/` directory has one script for each client.
 | Script | Client to install |
 |--------|-------------------|
 | [deepl_example.py](../examples/deepl_example.py) | `deepl<2` |
-| [deeplx_example.py](../examples/deeplx_example.py) | `deeplx-tr` |
+| [deeplx_example.py](../examples/deeplx_example.py) | `deeplx-tr`, `marshmallow<4` |
 | [libretranslate_example.py](../examples/libretranslate_example.py) | `libretranslatepy` |
 | [lingva_example.py](../examples/lingva_example.py) | none |
 | [google_example.py](../examples/google_example.py) | `google-cloud-translate` |
@@ -84,6 +86,7 @@ It has no route for the list of languages ([issue #89](https://github.com/OpenVo
 
 The request holds `text`, `source_lang` and `target_lang`.
 The reply holds `code` and `data`.
+Install `marshmallow<4` with `deeplx-tr`, because its import fails with `marshmallow` 4.
 
 ```bash
 curl -X POST http://localhost:9686/deeplx/translate \

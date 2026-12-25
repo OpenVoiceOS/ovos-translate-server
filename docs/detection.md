@@ -31,9 +31,12 @@ ovos-translate-server --tx-engine ovos-translate-plugin-nllb \
 Some translation plugins need the source language. NLLB is one.
 
 With a detection plugin, the server detects the source first on the native routes and in the MCP tool `translate`.
-This applies when the request gives no source language, or `auto`.
+This applies when the request gives no source language.
+On the native routes, it also applies when the source language is `auto`.
 The server then gives both languages to the translation plugin.
 If detection fails or gives nothing, the plugin gets no source language.
+
+The MCP tool gives `auto` to the translation plugin as a language code.
 
 The vendor-compatible routes do **not** use this step.
 When a client gives no source language there, the translation plugin gets none.
