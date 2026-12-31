@@ -59,6 +59,35 @@ def client(engine):
 # ---------------------------------------------------------------------------
 
 class TestDeepLRouter:
+    def test_translate_languages(self, client, engine, monkeypatch):
+        monkeypatch.setattr(engine, "langs", ["pt-br", "de"])
+        resp = client.get("/deepl/v3/languages", params={"resource": "translate_text"})
+        assert resp.status_code == 200
+        languages = resp.json()
+        assert [lang["lang"] for lang in languages] == ["PT-BR", "DE"]
+        for lang in languages:
+            assert lang["name"]
+            assert lang["usable_as_source"] is True
+            assert lang["usable_as_target"] is True
+
+    def test_language_codes_without_optional_names(self, client, engine, monkeypatch):
+        import sys
+
+        monkeypatch.setitem(sys.modules, "langcodes", None)
+        monkeypatch.setattr(engine, "langs", ["en-us"])
+        assert client.get("/deepl/v3/languages").json() == [
+            {"lang": "EN-US", "name": "en-us", "usable_as_source": True, "usable_as_target": True}
+        ]
+
+    def test_no_languages(self, client, engine, monkeypatch):
+        monkeypatch.setattr(engine, "langs", [])
+        assert client.get("/deepl/v3/languages").json() == []
+
+    def test_translation_plugin_does_not_advertise_glossaries(self, client):
+        resp = client.get("/deepl/v3/languages", params={"resource": "glossary"})
+        assert resp.status_code == 200
+        assert resp.json() == []
+
     def test_translate_single(self, client):
         resp = client.post(
             "/deepl/v2/translate",

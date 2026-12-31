@@ -157,6 +157,15 @@ def test_deepl_sdk(base_url):
     assert "hello" in result.text
 
 
+def test_deepl_sdk_languages(base_url):
+    deepl = pytest.importorskip("deepl", minversion="2.2.0")
+
+    client = deepl.DeepLClient("ignored-key", server_url=f"{base_url}/deepl/")
+    expected = [code.upper() for code in _FakeEngine.langs]
+    assert [lang.code for lang in client.get_source_languages()] == expected
+    assert [lang.code for lang in client.get_target_languages()] == expected
+
+
 def test_google_sdk(base_url):
     pytest.importorskip("google.cloud.translate_v2", reason="google-cloud-translate not installed")
     from . import sdk_patches

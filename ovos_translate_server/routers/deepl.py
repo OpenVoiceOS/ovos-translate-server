@@ -29,6 +29,24 @@ class DeepLTranslateResponse(BaseModel):
     translations: List[DeepLTranslation]
 
 
+class DeepLLanguage(BaseModel):
+    """Translation language returned by GET /v3/languages."""
+
+    lang: str
+    name: str
+    usable_as_source: bool
+    usable_as_target: bool
+
+
+def _language_name(code: str) -> str:
+    """Fall back to the plugin's code when display names are unavailable."""
+    try:
+        import langcodes
+        return langcodes.Language.get(code).display_name()
+    except (ImportError, ValueError, LookupError):
+        return code
+
+
 def make_deepl_router(engine) -> APIRouter:
     """Create DeepL-compatible router.
 
@@ -36,9 +54,24 @@ def make_deepl_router(engine) -> APIRouter:
         engine: TranslateEngineWrapper instance.
 
     Returns:
-        Configured APIRouter with DeepL-compatible /v2/translate endpoint.
+        Configured APIRouter with DeepL-compatible translation and language endpoints.
     """
     router = APIRouter(prefix="/deepl", tags=["deepl"])
+
+    @router.get("/v3/languages", response_model=List[DeepLLanguage])
+    def languages(resource: str = "translate_text") -> List[DeepLLanguage]:
+        """List the plugin's languages for text translation in both directions."""
+        if resource != "translate_text":
+            return []
+        return [
+            DeepLLanguage(
+                lang=code.upper(),
+                name=_language_name(code),
+                usable_as_source=True,
+                usable_as_target=True,
+            )
+            for code in engine.langs
+        ]
 
     @router.post("/v2/translate", response_model=DeepLTranslateResponse)
     def translate(
